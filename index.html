@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chegara aniqlash: Sobel va Canny laboratoriyasi</title>
+  <style>
+    :root {
+      --bg: #F6F4EF; --surface: #FFFFFF; --alt: #EFECE5;
+      --ink: #181715; --muted: #57534E; --border: #DDD8CE; --bstrong: #C5BEB0;
+      --forest: #1E4D3B; --fsoft: #E8F0EC; --terra: #C2410C; --tsoft: #FAEDE7;
+      --serif: Georgia, 'Times New Roman', serif;
+      --sans: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+      --mono: Consolas, 'Cascadia Code', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--ink); font-family: var(--sans); line-height: 1.5; min-height: 100vh; display: flex; flex-direction: column; }
+
+    header { background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 40; }
+    .hdr { max-width: 1400px; margin: 0 auto; padding: 11px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .tag { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--forest); }
+    h1 { font-family: var(--serif); font-size: 20px; line-height: 1.2; }
+
+    .tabs { display: flex; gap: 4px; background: var(--alt); padding: 4px; border-radius: 9px; border: 1px solid var(--border); flex-wrap: wrap; }
+    .tab { border: none; background: transparent; color: var(--muted); font: 600 13px var(--sans); padding: 7px 12px; border-radius: 6px; cursor: pointer; }
+    .tab:hover { color: var(--ink); }
+    .tab.active { background: var(--surface); color: var(--forest); box-shadow: 0 1px 4px rgba(0,0,0,.09); }
+
+    .btn { font: 600 12.5px var(--sans); padding: 7px 12px; border-radius: 7px; border: 1px solid var(--bstrong); background: var(--surface); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+    .btn:hover { background: var(--alt); }
+    .btn-p { background: var(--forest); border-color: var(--forest); color: #fff; }
+    .btn-p:hover { background: #163A2C; }
+    .btn-a { background: var(--terra); border-color: var(--terra); color: #fff; }
+    .btn-a:hover { background: #9A3309; }
+
+    main { max-width: 1400px; width: 100%; margin: 0 auto; padding: 18px 20px 28px; flex: 1; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 2px 10px rgba(24,23,21,.05); overflow: hidden; }
+    .chdr { padding: 12px 15px; border-bottom: 1px solid var(--border); background: #FAF9F6; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .ctitle { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+    .cbody { padding: 15px; }
+
+    /* Tab 1 */
+    .lab-grid { display: grid; grid-template-columns: 320px 1fr; gap: 18px; align-items: start; }
+    .grp { padding-bottom: 14px; margin-bottom: 14px; border-bottom: 1px solid var(--border); }
+    .grp:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: none; }
+    .glbl { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 8px; }
+
+    .scenes { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 9px; }
+    .sbtn { padding: 7px 9px; border: 1px solid var(--border); background: var(--bg); border-radius: 7px; font: 600 12px var(--sans); color: var(--ink); cursor: pointer; text-align: left; }
+    .sbtn span { display: block; font-size: 10.5px; font-weight: 400; color: var(--muted); }
+    .sbtn.active { background: var(--fsoft); border-color: var(--forest); color: var(--forest); }
+
+    .upload { display: block; border: 1.5px dashed var(--bstrong); border-radius: 8px; padding: 8px; text-align: center; cursor: pointer; background: #FAF9F6; font-size: 12px; font-weight: 600; color: var(--forest); }
+    .upload:hover, .upload.over { border-color: var(--forest); background: var(--fsoft); }
+
+    .srow { margin-bottom: 11px; }
+    .srow:last-child { margin-bottom: 0; }
+    .shead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; font-size: 12.5px; font-weight: 600; }
+    .sval { font: 600 11.5px var(--mono); color: var(--forest); background: var(--fsoft); padding: 1px 6px; border-radius: 4px; }
+    input[type="range"] { width: 100%; accent-color: var(--forest); cursor: pointer; }
+    select { width: 100%; padding: 6px 8px; border: 1px solid var(--bstrong); border-radius: 7px; background: var(--surface); color: var(--ink); font: 500 12.5px var(--sans); }
+
+    .ratio { margin-top: 8px; padding: 6px 9px; border-radius: 6px; font-size: 11.5px; font-weight: 600; display: flex; justify-content: space-between; background: var(--fsoft); color: var(--forest); border: 1px solid rgba(30,77,59,.2); }
+    .ratio.warn { background: var(--tsoft); color: var(--terra); border-color: rgba(194,65,12,.25); }
+
+    .seg { display: inline-flex; background: var(--alt); border: 1px solid var(--border); border-radius: 7px; padding: 3px; gap: 3px; }
+    .segb { border: none; background: transparent; padding: 5px 10px; font: 600 12px var(--sans); color: var(--muted); border-radius: 5px; cursor: pointer; }
+    .segb.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+    .csel { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--muted); flex-wrap: wrap; }
+    .csel select { width: auto; padding: 4px 7px; font-size: 12px; }
+
+    .vwrap { padding: 15px; background: #1C1B19; display: flex; justify-content: center; align-items: center; min-height: 410px; }
+    .stage { position: relative; width: 100%; max-width: 760px; aspect-ratio: 16/10; background: #141413; border-radius: 6px; overflow: hidden; user-select: none; touch-action: none; cursor: ew-resize; box-shadow: 0 10px 26px rgba(0,0,0,.45); }
+    .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+    .divline { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: #fff; box-shadow: 0 0 8px rgba(0,0,0,.7); z-index: 10; pointer-events: none; }
+    .handle { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 34px; height: 34px; border-radius: 50%; background: #fff; color: var(--ink); border: 2px solid var(--forest); display: flex; align-items: center; justify-content: center; font: 700 14px var(--sans); box-shadow: 0 2px 10px rgba(0,0,0,.45); }
+    .badge { position: absolute; top: 10px; padding: 4px 9px; border-radius: 5px; font-size: 11.5px; font-weight: 700; background: rgba(24,23,21,.86); color: #F6F4EF; border: 1px solid rgba(255,255,255,.18); z-index: 8; pointer-events: none; }
+    .badge.l { left: 10px; }
+    .badge.r { right: 10px; background: rgba(30,77,59,.92); }
+
+    .tgrid { display: none; width: 100%; grid-template-columns: repeat(3, 1fr); gap: 11px; }
+    .tcard { background: #141413; border: 1px solid rgba(255,255,255,.12); border-radius: 6px; overflow: hidden; }
+    .tcard .tlbl { padding: 6px 10px; font-size: 11.5px; font-weight: 700; color: #F6F4EF; border-bottom: 1px solid rgba(255,255,255,.1); display: flex; justify-content: space-between; }
+    .tcard canvas { width: 100%; height: auto; display: block; }
+
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--border); background: #FAF9F6; }
+    .mcell { padding: 10px 13px; border-right: 1px solid var(--border); }
+    .mcell:last-child { border-right: none; }
+    .mlbl { font-size: 10.5px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+    .mval { font: 700 15.5px var(--mono); margin-top: 2px; }
+    .msub { font-size: 11px; color: var(--forest); }
+
+    .insight { margin-top: 13px; padding: 12px 15px; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--forest); border-radius: 8px; font-size: 13px; }
+    .insight strong { color: var(--forest); }
+
+    /* Tab 2 */
+    .intro { margin-bottom: 15px; display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+    .intro h2 { font-family: var(--serif); font-size: 23px; line-height: 1.2; }
+    .intro p { font-size: 13.5px; color: var(--muted); max-width: 720px; margin-top: 3px; }
+    .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+    .scard { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+    .scard-h { padding: 10px 13px; border-bottom: 1px solid var(--border); background: #FAF9F6; display: flex; justify-content: space-between; align-items: center; }
+    .scard-h h3 { font-size: 13px; }
+    .pill { font: 600 11px var(--mono); padding: 2px 7px; border-radius: 4px; background: var(--fsoft); color: var(--forest); }
+    .scard-c { background: #141413; padding: 8px; }
+    .scard-c canvas { width: 100%; height: auto; display: block; border-radius: 4px; }
+    .scard-d { padding: 10px 13px; font-size: 12.5px; color: var(--muted); flex: 1; }
+    .dots { display: flex; gap: 12px; margin-top: 6px; font-size: 11.5px; font-weight: 600; color: var(--ink); }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+
+    /* Tab 3 */
+    .mgrid-lay { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
+    .pgrid-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .pxgrid { display: grid; grid-template-columns: repeat(7, 50px); gap: 4px; background: var(--alt); padding: 9px; border-radius: 10px; border: 1px solid var(--border); }
+    .pxc { width: 50px; height: 50px; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; font: 700 12.5px var(--mono); cursor: pointer; border: 2px solid transparent; user-select: none; }
+    .pxc.win { border-color: var(--forest); }
+    .pxc.ctr { border-color: var(--terra); box-shadow: 0 0 0 2px var(--terra); z-index: 2; }
+    .pxc small { font-size: 8.5px; font-weight: 400; opacity: .75; }
+    .kpair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .kbox { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 9px; }
+    .kbox h4 { font-size: 12px; color: var(--forest); margin-bottom: 6px; display: flex; justify-content: space-between; }
+    .m3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .m3 div { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; text-align: center; padding: 4px 2px; font: 700 12px var(--mono); }
+    .m3 .neg { color: var(--terra); background: var(--tsoft); }
+    .m3 .pos { color: var(--forest); background: var(--fsoft); }
+    .sheet { background: #181715; color: #F6F4EF; border-radius: 8px; padding: 13px; font: 12px/1.65 var(--mono); overflow-x: auto; }
+    .hg { color: #6EE7B7; font-weight: 700; } .ht { color: #FDBA74; font-weight: 700; } .hm { color: #A8A29E; }
+    .vres { margin-top: 12px; display: grid; grid-template-columns: 100px 1fr; gap: 13px; align-items: center; padding: 11px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; }
+
+    /* Tab 4 */
+    .cam-lay { display: grid; grid-template-columns: 285px 1fr; gap: 18px; align-items: start; }
+    .cam-stage { background: #141413; border-radius: 8px; min-height: 390px; display: flex; align-items: center; justify-content: center; position: relative; padding: 12px; overflow: hidden; }
+    .cam-stage canvas { max-width: 100%; max-height: 450px; border-radius: 6px; display: none; }
+    .cam-ph { text-align: center; color: #D6D3CD; max-width: 400px; padding: 16px; }
+    .cam-ph h3 { font-family: var(--serif); font-size: 20px; color: #fff; margin-bottom: 7px; }
+    .cam-ph p { font-size: 13px; margin-bottom: 13px; }
+    .cam-err { margin-top: 10px; color: #FCA5A5; font-size: 12.5px; display: none; }
+    .fps { position: absolute; top: 12px; right: 12px; background: rgba(24,23,21,.86); color: #6EE7B7; font: 700 12px var(--mono); padding: 4px 8px; border-radius: 5px; border: 1px solid rgba(255,255,255,.18); display: none; }
+
+    footer { border-top: 1px solid var(--border); background: var(--surface); padding: 10px 20px; font-size: 12px; color: var(--muted); }
+    .ftr { max-width: 1400px; margin: 0 auto; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+    @media (max-width: 1020px) {
+      .lab-grid, .mgrid-lay, .cam-lay { grid-template-columns: 1fr; }
+      .pgrid { grid-template-columns: repeat(2, 1fr); }
+      .tgrid { grid-template-columns: 1fr; }
+      .metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 620px) {
+      .pgrid { grid-template-columns: 1fr; }
+      .pxgrid { grid-template-columns: repeat(7, 38px); }
+      .pxc { width: 38px; height: 38px; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hdr">
+      <div>
+        <span class="tag">Signal va tasvirlarga ishlov berish</span>
+        <h1>Chegara aniqlash: Sobel va Canny laboratoriyasi</h1>
+      </div>
+      <nav class="tabs">
+        <button class="tab active" data-tab="lab">1. Taqqoslash</button>
+        <button class="tab" data-tab="pipeline">2. Canny 5 bosqichi</button>
+        <button class="tab" data-tab="matrix">3. 3×3 Matritsa</button>
+        <button class="tab" data-tab="webcam">4. Jonli kamera</button>
+      </nav>
+      <div style="display:flex; gap:8px;">
+        <button class="btn" id="btnFS">To'liq ekran</button>
+        <button class="btn btn-p" id="btnDL">Natijani saqlash</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- TAB 1 -->
+    <section id="tab-lab" class="panel active">
+      <div class="lab-grid">
+        <aside class="card">
+          <div class="chdr">
+            <span class="ctitle">Boshqaruv paneli</span>
+            <button class="btn" id="btnReset">Asl holat</button>
+          </div>
+          <div class="cbody">
+            <div class="grp">
+              <div class="glbl">Hayotiy test tasvirlari</div>
+              <div class="scenes">
+                <button class="sbtn active" data-scene="highway">Avtomobil yo'li<span>ADAS chiziqlari</span></button>
+                <button class="sbtn" data-scene="pcb">Elektron plata<span>PCB mikro-yo'llar</span></button>
+                <button class="sbtn" data-scene="arch">Me'moriy arka<span>Soya va kontur</span></button>
+                <button class="sbtn" data-scene="mri">Tibbiy skan<span>MRT anatomiya</span></button>
+              </div>
+              <label class="upload" id="dropZone">+ O'z rasmingizni yuklang (yoki shu yerga tashlang)<input type="file" id="fileIn" accept="image/*" hidden /></label>
+            </div>
+
+            <div class="grp">
+              <div class="glbl">Shovqin sinovi</div>
+              <div class="srow">
+                <div class="shead"><span>Gaussian shovqin</span><span class="sval" id="vNoise">0%</span></div>
+                <input type="range" id="rNoise" min="0" max="40" value="0" />
+              </div>
+            </div>
+
+            <div class="grp">
+              <div class="glbl">Sobel operatori</div>
+              <div class="srow">
+                <select id="sMode">
+                  <option value="mag">Umumiy gradient |G| = √(Gx² + Gy²)</option>
+                  <option value="gx">Gorizontal o'zgarish |Gx| (vertikal chiziq)</option>
+                  <option value="gy">Vertikal o'zgarish |Gy| (gorizontal chiziq)</option>
+                  <option value="dir">Yo'nalish burchagi θ (rangli xarita)</option>
+                </select>
+              </div>
+              <div class="srow">
+                <div class="shead"><span>Sobel pog'onasi (0 = uzluksiz)</span><span class="sval" id="vSobTh">0</span></div>
+                <input type="range" id="rSobTh" min="0" max="160" value="0" />
+              </div>
+            </div>
+
+            <div class="grp">
+              <div class="glbl">Canny algoritmi</div>
+              <div class="srow">
+                <div class="shead"><span>Gaussian silliqlash (σ)</span><span class="sval" id="vSig">1.4</span></div>
+                <input type="range" id="rSig" min="0.5" max="3.0" step="0.1" value="1.4" />
+              </div>
+              <div class="srow">
+                <div class="shead"><span>Pastki pog'ona (T_low)</span><span class="sval" id="vLow">28</span></div>
+                <input type="range" id="rLow" min="5" max="140" value="28" />
+              </div>
+              <div class="srow">
+                <div class="shead"><span>Yuqori pog'ona (T_high)</span><span class="sval" id="vHigh">75</span></div>
+                <input type="range" id="rHigh" min="15" max="220" value="75" />
+              </div>
+              <div class="ratio" id="ratioBox"><span>T_high / T_low</span><span id="ratioTxt">2.68 : 1 (Optimal)</span></div>
+            </div>
+          </div>
+        </aside>
+
+        <div>
+          <div class="card">
+            <div class="chdr">
+              <div class="seg" id="viewSw">
+                <button class="segb active" data-v="curtain">Parda (Taqqoslash)</button>
+                <button class="segb" data-v="triple">3-ustun (Yonma-yon)</button>
+              </div>
+              <div class="csel" id="cSelBox">
+                <span>Chap:</span>
+                <select id="selL"><option value="orig">Asl tasvir</option><option value="sobel" selected>Sobel natijasi</option><option value="canny">Canny natijasi</option></select>
+                <span>O'ng:</span>
+                <select id="selR"><option value="orig">Asl tasvir</option><option value="sobel">Sobel natijasi</option><option value="canny" selected>Canny natijasi</option></select>
+              </div>
+            </div>
+
+            <div class="vwrap">
+              <div class="stage" id="stage">
+                <canvas id="cvR"></canvas>
+                <canvas id="cvL"></canvas>
+                <span class="badge l" id="bdgL">Sobel natijasi</span>
+                <span class="badge r" id="bdgR">Canny natijasi</span>
+                <div class="divline" id="divLine"><div class="handle">↔</div></div>
+              </div>
+
+              <div class="tgrid" id="tGrid">
+                <div class="tcard"><div class="tlbl"><span>Asl tasvir</span><span id="resLbl">640×400</span></div><canvas id="cvT0"></canvas></div>
+                <div class="tcard"><div class="tlbl"><span>Sobel gradienti</span><span>3×3 yadro</span></div><canvas id="cvT1"></canvas></div>
+                <div class="tcard"><div class="tlbl"><span>Canny konturi</span><span>1-pikselli</span></div><canvas id="cvT2"></canvas></div>
+              </div>
+            </div>
+
+            <div class="metrics">
+              <div class="mcell"><div class="mlbl">Sobel vaqti</div><div class="mval" id="mSt">0.0 ms</div><div class="msub">1 konvolyutsiya</div></div>
+              <div class="mcell"><div class="mlbl">Canny vaqti</div><div class="mval" id="mCt">0.0 ms</div><div class="msub">5 bosqichli konveyer</div></div>
+              <div class="mcell"><div class="mlbl">Sobel faol piksel</div><div class="mval" id="mSp">0.0%</div><div class="msub">Qalin gradient zonasi</div></div>
+              <div class="mcell"><div class="mlbl">Canny zichligi</div><div class="mval" id="mCp">0.0%</div><div class="msub">NMS + Gisterezis</div></div>
+            </div>
+          </div>
+          <div class="insight" id="insightBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2 -->
+    <section id="tab-pipeline" class="panel">
+      <div class="intro">
+        <div>
+          <h2>Canny algoritmining 5 bosqichli ishlash konveyeri</h2>
+          <p>Joriy sozlamalar (<strong>σ = <span id="pSig">1.4</span></strong>, <strong>T_low = <span id="pLow">28</span></strong>, <strong>T_high = <span id="pHigh">75</span></strong>) asosida har bir oraliq qadam real vaqtda hisoblanadi.</p>
+        </div>
+        <button class="btn btn-p" id="goLab">Parametrlarni o'zgartirish</button>
+      </div>
+      <div class="pgrid">
+        <div class="scard"><div class="scard-h"><h3>Kulrang tasvir</h3><span class="pill">Kirish</span></div><div class="scard-c"><canvas id="p0"></canvas></div><div class="scard-d">RGB ranglar yorug'lik intensivligiga o'tkaziladi: <code>Y = 0.299R + 0.587G + 0.114B</code>.</div></div>
+        <div class="scard"><div class="scard-h"><h3>Gaussian silliqlash</h3><span class="pill">1-bosqich</span></div><div class="scard-c"><canvas id="p1"></canvas></div><div class="scard-d">Yuqori chastotali shovqinlarni bostirish uchun 2D Gaussian filtri qo'llaniladi.</div></div>
+        <div class="scard"><div class="scard-h"><h3>Gradient moduli (Sobel)</h3><span class="pill">2-bosqich</span></div><div class="scard-c"><canvas id="p2"></canvas></div><div class="scard-d"><code>Gx</code> va <code>Gy</code> orqali o'zgarish kuchi <code>|G|</code> hamda yo'nalish burchagi <code>θ</code> topiladi.</div></div>
+        <div class="scard"><div class="scard-h"><h3>NMS (Ingichkalashtirish)</h3><span class="pill">3-bosqich</span></div><div class="scard-c"><canvas id="p3"></canvas></div><div class="scard-d">Gradient yo'nalishida faqat lokal maksimum qoldirilib, chiziq 1 pikselga keltiriladi.</div></div>
+        <div class="scard"><div class="scard-h"><h3>Ikki pog'onali ajratish</h3><span class="pill">4-bosqich</span></div><div class="scard-c"><canvas id="p4"></canvas></div><div class="scard-d">Piksellar ikki chegaraga bo'linadi:<div class="dots"><span><i class="dot" style="background:#34D399"></i>Kuchli (&ge; T_high)</span><span><i class="dot" style="background:#F97316"></i>Zaif (T_low..T_high)</span></div></div></div>
+        <div class="scard"><div class="scard-h"><h3>Gisterezis (Yakuniy)</h3><span class="pill">5-bosqich</span></div><div class="scard-c"><canvas id="p5"></canvas></div><div class="scard-d">Faqat kuchli chegaraga uzluksiz tutashgan zaif piksellar qoldiriladi, yakka shovqinlar o'chiriladi.</div></div>
+      </div>
+    </section>
+
+    <!-- TAB 3 -->
+    <section id="tab-matrix" class="panel">
+      <div class="intro">
+        <div>
+          <h2>Sobel 3×3 konvolyutsiya simulyatori</h2>
+          <p>7×7 matritsaning istalgan ichki katagini bosing — 3×3 oyna o'sha markazga siljiydi. O'ng tugma bilan piksel yorug'ligini almashtirishingiz mumkin.</p>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn mpre" data-p="vertical">Vertikal</button>
+          <button class="btn mpre" data-p="horizontal">Gorizontal</button>
+          <button class="btn mpre" data-p="diagonal">Diagonal</button>
+          <button class="btn mpre" data-p="corner">Burchak</button>
+        </div>
+      </div>
+      <div class="mgrid-lay">
+        <div class="card">
+          <div class="chdr"><span class="ctitle">7×7 Piksel intensivligi (0–255)</span><span style="font-size:11.5px; color:var(--muted);">Chap: oyna · O'ng: rangni o'zgartirish</span></div>
+          <div class="cbody pgrid-wrap">
+            <div class="pxgrid" id="pxGrid"></div>
+            <div style="display:flex; gap:14px; font-size:12px; color:var(--muted);">
+              <span><strong style="color:var(--forest);">Yashil:</strong> 3×3 oyna</span>
+              <span><strong style="color:var(--terra);">To'q sariq:</strong> Markaziy piksel</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="chdr"><span class="ctitle">Matematik hisoblash daftari</span><span class="pill" id="mCoord">Markaz: (3, 3)</span></div>
+          <div class="cbody">
+            <div class="kpair">
+              <div class="kbox"><h4>Gx yadrosi<span>(vertikal)</span></h4><div class="m3"><div class="neg">-1</div><div>0</div><div class="pos">+1</div><div class="neg">-2</div><div>0</div><div class="pos">+2</div><div class="neg">-1</div><div>0</div><div class="pos">+1</div></div></div>
+              <div class="kbox"><h4>Gy yadrosi<span>(gorizontal)</span></h4><div class="m3"><div class="neg">-1</div><div class="neg">-2</div><div class="neg">-1</div><div>0</div><div>0</div><div>0</div><div class="pos">+1</div><div class="pos">+2</div><div class="pos">+1</div></div></div>
+            </div>
+            <div class="sheet" id="calcSheet"></div>
+            <div class="vres">
+              <canvas id="cvVec" width="100" height="100" style="background:#fff; border:1px solid var(--border); border-radius:8px;"></canvas>
+              <div>
+                <div style="font-size:11px; font-weight:700; color:var(--muted); text-transform:uppercase;">Gradient vektori talqini</div>
+                <div id="vSum" style="font-size:14px; font-weight:700; margin-top:3px;"></div>
+                <div id="vHint" style="font-size:12.5px; color:var(--muted); margin-top:3px;"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4 -->
+    <section id="tab-webcam" class="panel">
+      <div class="intro">
+        <div>
+          <h2>Jonli veb-kamera orqali real vaqtda chegara aniqlash</h2>
+          <p>Noutbuk kamerasini yoqib, Sobel va Canny algoritmlarining jonli video oqimdagi tezligi va aniqligini ko'rsating.</p>
+        </div>
+      </div>
+      <div class="cam-lay">
+        <aside class="card">
+          <div class="chdr"><span class="ctitle">Kamera sozlamalari</span></div>
+          <div class="cbody">
+            <div class="grp"><button class="btn btn-p" id="btnCam" style="width:100%;">Kamerani yoqish</button></div>
+            <div class="grp">
+              <div class="glbl">Ko'rsatish rejimi</div>
+              <select id="camMode">
+                <option value="split">Yarmi Sobel / Yarmi Canny</option>
+                <option value="canny">Faqat Canny konturi</option>
+                <option value="sobel">Faqat Sobel gradienti</option>
+                <option value="orig">Asl tasvir</option>
+              </select>
+            </div>
+            <div class="grp">
+              <div class="srow"><div class="shead"><span>Pastki pog'ona</span><span class="sval" id="vCLow">25</span></div><input type="range" id="rCLow" min="5" max="120" value="25" /></div>
+              <div class="srow"><div class="shead"><span>Yuqori pog'ona</span><span class="sval" id="vCHigh">70</span></div><input type="range" id="rCHigh" min="15" max="200" value="70" /></div>
+            </div>
+          </div>
+        </aside>
+        <div class="cam-stage">
+          <div class="cam-ph" id="camPh">
+            <h3>Jonli namoyish tayyor</h3>
+            <p>Kamerani yoqish uchun tugmani bosing. Video hech qayerga yuborilmaydi — barcha hisoblash noutbukning o'zida bajariladi.</p>
+            <button class="btn btn-a" id="btnCamHero">Kamerani ishga tushirish</button>
+            <div class="cam-err" id="camErr"></div>
+          </div>
+          <canvas id="cvCam"></canvas>
+          <video id="vid" playsinline muted style="display:none;"></video>
+          <div class="fps" id="fpsPill">0 FPS</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="ftr">
+      <span><strong>Otajonov Karimboy</strong> · TATU Urganch filiali · Signal va tasvirlarga ishlov berish</span>
+      <span>Klaviatura: <strong>1–4</strong> bo'limlar · 100% oflayn HTML5 Canvas laboratoriyasi</span>
+    </div>
+  </footer>
+
+  <script>
+  (() => {
+    const $ = id => document.getElementById(id);
+    const S = { scene:'highway', custom:null, noise:0, sobMode:'mag', sobTh:0, sig:1.4, lo:28, hi:75, view:'curtain', lView:'sobel', rView:'canny', pct:50, w:640, h:400 };
+    const src = document.createElement('canvas'), sctx = src.getContext('2d', { willReadFrequently: true });
+    const L = {};
+
+    /* 1. PROCEDURAL TEST SCENES */
+    function drawScene(name) {
+      const W = 640, H = 400;
+      src.width = W; src.height = H; S.w = W; S.h = H;
+      const c = sctx;
+      if (name === 'highway') {
+        const g = c.createLinearGradient(0,0,0,175); g.addColorStop(0,'#8FAFC9'); g.addColorStop(1,'#E3D9C6');
+        c.fillStyle = g; c.fillRect(0,0,W,175);
+        c.fillStyle = '#737D6B'; c.beginPath(); c.moveTo(0,175); c.lineTo(100,146); c.lineTo(230,165); c.lineTo(390,138); c.lineTo(530,158); c.lineTo(W,142); c.lineTo(W,175); c.fill();
+        c.fillStyle = '#9C8F72'; c.fillRect(0,175,W,H-175);
+        c.fillStyle = '#383B40'; c.beginPath(); c.moveTo(278,175); c.lineTo(362,175); c.lineTo(620,H); c.lineTo(20,H); c.fill();
+        c.strokeStyle = '#F5F5F0'; c.lineWidth = 4;
+        c.beginPath(); c.moveTo(283,175); c.lineTo(44,H); c.stroke();
+        c.beginPath(); c.moveTo(357,175); c.lineTo(596,H); c.stroke();
+        c.fillStyle = '#F5F5F0';
+        [[318,185,4,10],[317,206,6,18],[315,240,10,32],[312,294,16,52],[308,368,22,32]].forEach(([x,y,w,h]) => {
+          c.beginPath(); c.moveTo(x,y); c.lineTo(x+w,y); c.lineTo(x+w+2,y+h); c.lineTo(x-2,y+h); c.fill();
+        });
+        c.fillStyle = '#D9D6CE'; c.fillRect(344,198,42,20); c.fillStyle = '#25272A'; c.fillRect(350,189,30,11);
+        c.fillStyle = '#B91C1C'; c.fillRect(346,203,7,5); c.fillRect(377,203,7,5);
+        c.fillStyle = '#181818'; c.fillRect(348,218,8,6); c.fillRect(374,218,8,6);
+        c.fillStyle = '#525252'; c.fillRect(516,155,5,115); c.fillStyle = '#1E4D3B'; c.fillRect(465,118,108,44);
+        c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.strokeRect(469,122,100,36);
+        c.fillStyle = '#fff'; c.fillRect(482,134,72,5); c.fillRect(496,145,44,4);
+      } else if (name === 'pcb') {
+        c.fillStyle = '#153A2B'; c.fillRect(0,0,W,H);
+        c.strokeStyle = '#569E7B'; c.lineWidth = 3;
+        for (let i=0; i<12; i++) {
+          const y = 36 + i*28;
+          c.beginPath(); c.moveTo(0,y); c.lineTo(130+(i%3)*18,y); c.lineTo(170+(i%3)*18,y+(i<6?25:-25)); c.lineTo(250,y+(i<6?25:-25)); c.stroke();
+          c.beginPath(); c.moveTo(390,y); c.lineTo(485,y); c.lineTo(525,y+(i%2? -22:22)); c.lineTo(W,y+(i%2? -22:22)); c.stroke();
+        }
+        c.fillStyle = '#222426'; c.fillRect(245,125,150,150); c.strokeStyle = '#6D747C'; c.lineWidth = 2; c.strokeRect(253,133,134,134);
+        c.fillStyle = '#B8BEC4'; c.beginPath(); c.arc(270,150,6,0,6.283); c.fill();
+        c.fillStyle = '#DCE0E5';
+        for (let i=0; i<11; i++) {
+          const o = 140 + i*11;
+          c.fillRect(228,o,17,5); c.fillRect(395,o,17,5); c.fillRect(260+i*11,108,5,17); c.fillRect(260+i*11,275,5,17);
+        }
+        [[85,70],[85,130],[85,240],[510,80],[510,180],[510,290]].forEach(([x,y]) => {
+          c.fillStyle = '#CBD2D9'; c.fillRect(x,y,42,18); c.fillStyle = '#2B2B2B'; c.fillRect(x+9,y+1,24,16);
+        });
+        [[185,65],[185,330],[450,75],[450,325],[140,200],[490,240]].forEach(([x,y]) => {
+          c.fillStyle = '#DFC080'; c.beginPath(); c.arc(x,y,11,0,6.283); c.fill();
+          c.fillStyle = '#111412'; c.beginPath(); c.arc(x,y,5,0,6.283); c.fill();
+        });
+      } else if (name === 'arch') {
+        c.fillStyle = '#ECE7DC'; c.fillRect(0,0,W,H);
+        c.fillStyle = '#26231F'; c.fillRect(70,55,500,345);
+        c.fillStyle = '#CFC7B8'; c.beginPath(); c.arc(320,225,130,Math.PI,0); c.lineTo(450,400); c.lineTo(190,400); c.fill();
+        c.fillStyle = '#F3EFE6'; c.beginPath(); c.moveTo(220,125); c.lineTo(395,125); c.lineTo(450,400); c.lineTo(295,400); c.fill();
+        c.fillStyle = '#B8AFA0'; c.beginPath(); c.rect(0,0,W,H); c.moveTo(130,400); c.lineTo(130,210); c.arc(320,210,190,Math.PI,0); c.lineTo(510,400); c.closePath(); c.fill('evenodd');
+        c.strokeStyle = '#6A6257'; c.lineWidth = 2;
+        for (let y=35; y<H; y+=40) { c.beginPath(); c.moveTo(0,y); c.lineTo(130,y); c.stroke(); c.beginPath(); c.moveTo(510,y); c.lineTo(W,y); c.stroke(); }
+        c.strokeStyle = '#4B443C'; c.lineWidth = 3;
+        c.beginPath(); c.arc(320,210,190,Math.PI,0); c.stroke();
+        c.beginPath(); c.arc(320,210,218,Math.PI,0); c.stroke();
+      } else {
+        c.fillStyle = '#080808'; c.fillRect(0,0,W,H);
+        c.strokeStyle = '#E5E5E5'; c.lineWidth = 10; c.beginPath(); c.ellipse(320,200,138,166,0,0,6.283); c.stroke();
+        c.fillStyle = '#737373'; c.beginPath(); c.ellipse(320,200,122,150,0,0,6.283); c.fill();
+        c.fillStyle = '#A6A6A6';
+        c.beginPath(); c.ellipse(274,200,58,118,-0.06,0,6.283); c.fill();
+        c.beginPath(); c.ellipse(366,200,58,118,0.06,0,6.283); c.fill();
+        c.strokeStyle = '#1E1E1E'; c.lineWidth = 5; c.beginPath(); c.moveTo(320,54); c.lineTo(320,346); c.stroke();
+        c.fillStyle = '#181818';
+        c.beginPath(); c.ellipse(302,178,13,36,-0.28,0,6.283); c.fill();
+        c.beginPath(); c.ellipse(338,178,13,36,0.28,0,6.283); c.fill();
+        c.strokeStyle = '#303030'; c.lineWidth = 3;
+        [[220,130,255,145],[208,185,248,192],[218,250,256,238],[420,130,385,145],[432,185,392,192],[422,250,384,238],[258,92,275,122],[382,92,365,122],[260,305,282,278],[380,305,358,278]].forEach(([a,b,d,e]) => {
+          c.beginPath(); c.moveTo(a,b); c.quadraticCurveTo((a+d)/2,(b+e)/2-12,d,e); c.stroke();
+        });
+        c.fillStyle = '#D4D4D4'; c.beginPath(); c.ellipse(372,236,22,17,0.2,0,6.283); c.fill();
+        c.strokeStyle = '#F2F2F2'; c.lineWidth = 2; c.stroke();
+      }
+    }
+
+    function drawUpload(img) {
+      const sc = Math.min(700 / img.naturalWidth, 440 / img.naturalHeight, 1);
+      S.w = Math.max(120, Math.round(img.naturalWidth * sc));
+      S.h = Math.max(100, Math.round(img.naturalHeight * sc));
+      src.width = S.w; src.height = S.h;
+      sctx.drawImage(img, 0, 0, S.w, S.h);
+    }
+
+    /* 2. CORE VISION ALGORITHMS */
+    function gBlur(gray, w, h, sig) {
+      const r = Math.min(6, Math.max(1, Math.ceil(sig * 2.5)));
+      const k = new Float32Array(2*r + 1), s2 = 2*sig*sig;
+      let sum = 0;
+      for (let i=-r; i<=r; i++) { const v = Math.exp(-(i*i)/s2); k[i+r] = v; sum += v; }
+      for (let i=0; i<k.length; i++) k[i] /= sum;
+      const tmp = new Float32Array(w*h), out = new Float32Array(w*h);
+      for (let y=0; y<h; y++) {
+        const row = y*w;
+        for (let x=0; x<w; x++) {
+          let a = 0;
+          for (let i=-r; i<=r; i++) { const cx = x+i < 0 ? 0 : (x+i >= w ? w-1 : x+i); a += gray[row+cx] * k[i+r]; }
+          tmp[row+x] = a;
+        }
+      }
+      for (let y=0; y<h; y++) {
+        for (let x=0; x<w; x++) {
+          let a = 0;
+          for (let i=-r; i<=r; i++) { const cy = y+i < 0 ? 0 : (y+i >= h ? h-1 : y+i); a += tmp[cy*w+x] * k[i+r]; }
+          out[y*w+x] = a;
+        }
+      }
+      return out;
+    }
+
+    function sobel(gray, w, h) {
+      const n = w*h, mag = new Float32Array(n), gx = new Float32Array(n), gy = new Float32Array(n), ang = new Float32Array(n);
+      for (let y=1; y<h-1; y++) {
+        const y0 = (y-1)*w, y1 = y*w, y2 = (y+1)*w;
+        for (let x=1; x<w-1; x++) {
+          const vx = -gray[y0+x-1] + gray[y0+x+1] - 2*gray[y1+x-1] + 2*gray[y1+x+1] - gray[y2+x-1] + gray[y2+x+1];
+          const vy = -gray[y0+x-1] - 2*gray[y0+x] - gray[y0+x+1] + gray[y2+x-1] + 2*gray[y2+x] + gray[y2+x+1];
+          const i = y1 + x;
+          gx[i] = vx * 0.25; gy[i] = vy * 0.25;
+          mag[i] = Math.hypot(vx, vy) * 0.25;
+          ang[i] = Math.atan2(vy, vx);
+        }
+      }
+      return { mag, gx, gy, ang };
+    }
+
+    function nmsStep(mag, ang, w, h) {
+      const out = new Float32Array(w*h);
+      for (let y=1; y<h-1; y++) {
+        for (let x=1; x<w-1; x++) {
+          const i = y*w + x, m = mag[i];
+          if (m <= 0) continue;
+          let d = ang[i] * 57.29578; if (d < 0) d += 180;
+          let a = 0, b = 0;
+          if (d < 22.5 || d >= 157.5) { a = mag[i-1]; b = mag[i+1]; }
+          else if (d < 67.5) { a = mag[i-w-1]; b = mag[i+w+1]; }
+          else if (d < 112.5) { a = mag[i-w]; b = mag[i+w]; }
+          else { a = mag[i-w+1]; b = mag[i+w-1]; }
+          if (m >= a && m >= b) out[i] = m;
+        }
+      }
+      return out;
+    }
+
+    function hysteresis(nms, w, h, lo, hi) {
+      const n = w*h, cls = new Uint8Array(n), st = new Int32Array(n);
+      let top = 0;
+      for (let i=0; i<n; i++) {
+        if (nms[i] >= hi) { cls[i] = 2; st[top++] = i; }
+        else if (nms[i] >= lo) cls[i] = 1;
+      }
+      const raw = new Uint8Array(cls);
+      while (top > 0) {
+        const i = st[--top], x = i % w, y = (i - x) / w;
+        for (let dy=-1; dy<=1; dy++) {
+          const ny = y + dy; if (ny <= 0 || ny >= h-1) continue;
+          for (let dx=-1; dx<=1; dx++) {
+            const nx = x + dx; if (nx <= 0 || nx >= w-1) continue;
+            const ni = ny*w + nx;
+            if (cls[ni] === 1) { cls[ni] = 2; st[top++] = ni; }
+          }
+        }
+      }
+      return { raw, fin: cls };
+    }
+
+    function toImg(arr, w, h, gain=1, th=0) {
+      const im = new ImageData(w, h), d = im.data;
+      let act = 0;
+      for (let i=0; i<arr.length; i++) {
+        let v = arr[i] * gain;
+        if (th > 0) v = v >= th ? 255 : 0;
+        if (v > 255) v = 255;
+        if (v > 32) act++;
+        const p = i*4; d[p] = d[p+1] = d[p+2] = v; d[p+3] = 255;
+      }
+      return { im, pct: (act / arr.length) * 100 };
+    }
+
+    function dirImg(mag, ang, w, h, th) {
+      const im = new ImageData(w, h), d = im.data, cut = Math.max(16, th);
+      let act = 0;
+      for (let i=0; i<mag.length; i++) {
+        const m = mag[i], p = i*4;
+        if (m < cut) { d[p]=d[p+1]=d[p+2]=12; d[p+3]=255; continue; }
+        act++;
+        const hd = ((ang[i]*57.29578)+360)%360, c = Math.min(1, m/110), x = c*(1-Math.abs(((hd/60)%2)-1));
+        let r=0, g=0, b=0;
+        if (hd<60) [r,g,b]=[c,x,0]; else if (hd<120) [r,g,b]=[x,c,0]; else if (hd<180) [r,g,b]=[0,c,x];
+        else if (hd<240) [r,g,b]=[0,x,c]; else if (hd<300) [r,g,b]=[x,0,c]; else [r,g,b]=[c,0,x];
+        d[p]=r*255; d[p+1]=g*255; d[p+2]=b*255; d[p+3]=255;
+      }
+      return { im, pct: (act / mag.length) * 100 };
+    }
+
+    /* 3. PROCESS & RENDER */
+    function put(id, im) {
+      const cv = $(id);
+      if (cv.width !== im.width || cv.height !== im.height) { cv.width = im.width; cv.height = im.height; }
+      cv.getContext('2d').putImageData(im, 0, 0);
+    }
+
+    function process() {
+      const w = S.w, h = S.h, raw = sctx.getImageData(0,0,w,h);
+      const orig = new ImageData(new Uint8ClampedArray(raw.data), w, h);
+      const gray = new Float32Array(w*h), amp = S.noise * 2.1;
+      let seed = 1337;
+      const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+      for (let i=0; i<w*h; i++) {
+        const p = i*4;
+        let r = raw.data[p], g = raw.data[p+1], b = raw.data[p+2];
+        if (amp > 0) {
+          const n = ((rnd()+rnd()+rnd())/3 - 0.5) * 2.4 * amp;
+          r = Math.max(0, Math.min(255, r+n)); g = Math.max(0, Math.min(255, g+n)); b = Math.max(0, Math.min(255, b+n));
+          orig.data[p]=r; orig.data[p+1]=g; orig.data[p+2]=b;
+        }
+        gray[i] = 0.299*r + 0.587*g + 0.114*b;
+      }
+      L.orig = orig; L.gray = toImg(gray, w, h).im;
+
+      const t0 = performance.now();
+      const sb = sobel(gray, w, h);
+      const t1 = performance.now();
+      let sRes;
+      if (S.sobMode === 'gx') sRes = toImg(sb.gx.map(Math.abs), w, h, 1.6, S.sobTh);
+      else if (S.sobMode === 'gy') sRes = toImg(sb.gy.map(Math.abs), w, h, 1.6, S.sobTh);
+      else if (S.sobMode === 'dir') sRes = dirImg(sb.mag, sb.ang, w, h, S.sobTh);
+      else sRes = toImg(sb.mag, w, h, 1.45, S.sobTh);
+      L.sobel = sRes.im;
+
+      const t2 = performance.now();
+      const bl = gBlur(gray, w, h, S.sig);
+      const cs = sobel(bl, w, h);
+      const nm = nmsStep(cs.mag, cs.ang, w, h);
+      const { raw: rc, fin: fc } = hysteresis(nm, w, h, S.lo, S.hi);
+      const t3 = performance.now();
+
+      L.blur = toImg(bl, w, h).im;
+      L.cgrad = toImg(cs.mag, w, h, 1.45).im;
+      L.nms = toImg(nm, w, h, 1.65).im;
+
+      const thIm = new ImageData(w, h), canIm = new ImageData(w, h);
+      let cAct = 0;
+      for (let i=0; i<w*h; i++) {
+        const p = i*4;
+        if (rc[i]===2) { thIm.data[p]=52; thIm.data[p+1]=211; thIm.data[p+2]=153; }
+        else if (rc[i]===1) { thIm.data[p]=249; thIm.data[p+1]=115; thIm.data[p+2]=22; }
+        else { thIm.data[p]=thIm.data[p+1]=thIm.data[p+2]=14; }
+        thIm.data[p+3] = 255;
+
+        const v = fc[i]===2 ? 255 : 0;
+        if (v) cAct++;
+        canIm.data[p]=canIm.data[p+1]=canIm.data[p+2]=v; canIm.data[p+3]=255;
+      }
+      L.th = thIm; L.canny = canIm;
+
+      $('mSt').textContent = (t1-t0).toFixed(1) + ' ms';
+      $('mCt').textContent = (t3-t2).toFixed(1) + ' ms';
+      $('mSp').textContent = sRes.pct.toFixed(1) + '%';
+      $('mCp').textContent = ((cAct/(w*h))*100).toFixed(1) + '%';
+      $('resLbl').textContent = `${w}×${h}`;
+      $('pSig').textContent = S.sig.toFixed(1); $('pLow').textContent = S.lo; $('pHigh').textContent = S.hi;
+
+      const ratio = S.hi / Math.max(1, S.lo), ok = ratio >= 1.8 && ratio <= 3.5;
+      $('ratioBox').classList.toggle('warn', !ok);
+      $('ratioTxt').textContent = `${ratio.toFixed(2)} : 1 (${ok ? 'Optimal' : 'Tavsiya 2:1–3:1'})`;
+
+      const ins = $('insightBox');
+      if (S.noise >= 12) ins.innerHTML = `<strong>Shovqin sinovi (${S.noise}%):</strong> Sobel operatorida fon shovqinlari keskin ko'payganini ko'rishingiz mumkin. Canny esa Gaussian (σ=${S.sig.toFixed(1)}) va gisterezis hisobiga asosiy chegaralarni toza ushlab turibdi.`;
+      else if (S.sobMode === 'gx') ins.innerHTML = `<strong>Gx rejimi:</strong> Gorizontal o'q bo'yicha hosila faqat <strong>vertikal chiziqlarni</strong> (ustunlar, vertikal qirralar) ajratib ko'rsatmoqda.`;
+      else if (S.sobMode === 'gy') ins.innerHTML = `<strong>Gy rejimi:</strong> Vertikal o'q bo'yicha hosila faqat <strong>gorizontal chiziqlarni</strong> kuchaytirib ko'rsatmoqda.`;
+      else if (S.sobMode === 'dir') ins.innerHTML = `<strong>Yo'nalish xaritasi (θ):</strong> Har bir rang chegara perpendikulyari burchagini ifodalaydi. Canny NMS bosqichi aynan shu burchakdan foydalanadi.`;
+      else ins.innerHTML = `<strong>Kuzatuv:</strong> O'rtadagi pardani chapga-o'ngga suring. Sobel qalin va tezkor gradient beradi, Canny esa 1 pikselli aniq va uzluksiz kontur hosil qiladi.`;
+
+      renderAll();
+    }
+
+    function getLayer(k) {
+      if (k==='orig') return { im: L.orig, t: 'Asl tasvir' };
+      if (k==='sobel') return { im: L.sobel, t: 'Sobel natijasi' };
+      return { im: L.canny, t: 'Canny natijasi' };
+    }
+
+    function renderAll() {
+      $('stage').style.aspectRatio = `${S.w} / ${S.h}`;
+      const lf = getLayer(S.lView), rt = getLayer(S.rView);
+      put('cvL', lf.im); put('cvR', rt.im);
+      $('bdgL').textContent = lf.t; $('bdgR').textContent = rt.t;
+      setSplit(S.pct);
+      put('cvT0', L.orig); put('cvT1', L.sobel); put('cvT2', L.canny);
+      put('p0', L.gray); put('p1', L.blur); put('p2', L.cgrad); put('p3', L.nms); put('p4', L.th); put('p5', L.canny);
+    }
+
+    function setSplit(p) {
+      S.pct = Math.max(0, Math.min(100, p));
+      $('cvL').style.clipPath = `inset(0 ${100 - S.pct}% 0 0)`;
+      $('divLine').style.left = S.pct + '%';
+    }
+
+    /* Curtain drag */
+    const stg = $('stage');
+    let drag = false;
+    const updDrag = e => {
+      const r = stg.getBoundingClientRect();
+      setSplit(((e.clientX - r.left) / r.width) * 100);
+    };
+    stg.addEventListener('pointerdown', e => { drag = true; stg.setPointerCapture(e.pointerId); updDrag(e); });
+    stg.addEventListener('pointermove', e => { if (drag) updDrag(e); });
+    stg.addEventListener('pointerup', () => drag = false);
+
+    /* 4. 3x3 MATRIX SIMULATOR */
+    const mPre = {
+      vertical: Array.from({length:7}, () => [20,20,20,220,220,220,220]),
+      horizontal: Array.from({length:7}, (_,r) => Array(7).fill(r<3?25:230)),
+      diagonal: Array.from({length:7}, (_,r) => Array.from({length:7}, (_,c) => r+c>=6?220:20)),
+      corner: Array.from({length:7}, (_,r) => Array.from({length:7}, (_,c) => (r>=2&&r<=4&&c>=2&&c<=4)?235:25))
+    };
+    let mGrid = mPre.vertical.map(r => r.slice()), mR = 3, mC = 3;
+
+    function drawMatrix() {
+      const box = $('pxGrid'); box.innerHTML = '';
+      for (let r=0; r<7; r++) for (let c=0; c<7; c++) {
+        const v = mGrid[r][c], d = document.createElement('div');
+        d.className = 'pxc' + (Math.abs(r-mR)<=1 && Math.abs(c-mC)<=1 ? ' win' : '') + (r===mR && c===mC ? ' ctr' : '');
+        d.style.background = `rgb(${v},${v},${v})`;
+        d.style.color = v > 125 ? '#181715' : '#F6F4EF';
+        d.innerHTML = `${v}<small>(${r},${c})</small>`;
+        d.onclick = () => { if (r>=1&&r<=5&&c>=1&&c<=5) { mR=r; mC=c; drawMatrix(); } };
+        d.oncontextmenu = e => { e.preventDefault(); mGrid[r][c] = mGrid[r][c] > 120 ? 20 : 230; drawMatrix(); };
+        box.appendChild(d);
+      }
+      const p = (dr,dc) => mGrid[mR+dr][mC+dc];
+      const gx = -p(-1,-1)+p(-1,1)-2*p(0,-1)+2*p(0,1)-p(1,-1)+p(1,1);
+      const gy = -p(-1,-1)-2*p(-1,0)-p(-1,1)+p(1,-1)+2*p(1,0)+p(1,1);
+      const mag = Math.hypot(gx, gy), deg = mag < 1e-6 ? 0 : Math.atan2(gy, gx) * 57.29578;
+
+      $('mCoord').textContent = `Markaz: (${mR}, ${mC})`;
+      $('calcSheet').innerHTML =
+        `<span class="hm">// 1. Gorizontal hosila (Gx):</span><br>` +
+        `Gx = (-1·${p(-1,-1)})+(1·${p(-1,1)})+(-2·${p(0,-1)})+(2·${p(0,1)})+(-1·${p(1,-1)})+(1·${p(1,1)}) = <span class="hg">${gx}</span><br><br>` +
+        `<span class="hm">// 2. Vertikal hosila (Gy):</span><br>` +
+        `Gy = (-1·${p(-1,-1)})+(-2·${p(-1,0)})+(-1·${p(-1,1)})+(1·${p(1,-1)})+(2·${p(1,0)})+(1·${p(1,1)}) = <span class="ht">${gy}</span><br><br>` +
+        `<span class="hm">// 3. Gradient moduli va burchagi:</span><br>` +
+        `|G| = √(${gx}² + ${gy}²) = <span class="hg">${mag.toFixed(1)}</span> &nbsp;|&nbsp; θ = atan2(Gy, Gx) = <span class="ht">${deg.toFixed(1)}°</span>`;
+
+      const vc = $('cvVec').getContext('2d');
+      vc.clearRect(0,0,100,100);
+      vc.strokeStyle = '#DDD8CE'; vc.lineWidth = 1;
+      vc.beginPath(); vc.moveTo(50,8); vc.lineTo(50,92); vc.moveTo(8,50); vc.lineTo(92,50); vc.stroke();
+      vc.beginPath(); vc.arc(50,50,36,0,6.283); vc.stroke();
+      if (mag > 1) {
+        const rad = Math.atan2(gy, gx), len = Math.min(34, (mag / 1000) * 34 + 10);
+        const ex = 50 + Math.cos(rad)*len, ey = 50 + Math.sin(rad)*len;
+        vc.strokeStyle = '#1E4D3B'; vc.lineWidth = 3;
+        vc.beginPath(); vc.moveTo(50,50); vc.lineTo(ex,ey); vc.stroke();
+        vc.fillStyle = '#C2410C'; vc.beginPath(); vc.arc(ex,ey,4.5,0,6.283); vc.fill();
+      } else {
+        vc.fillStyle = '#78716C'; vc.beginPath(); vc.arc(50,50,4,0,6.283); vc.fill();
+      }
+
+      if (mag < 25) {
+        $('vSum').textContent = 'Bir xil soha (chegara yo‘q)';
+        $('vHint').textContent = '3×3 oynada yorug‘lik keskin o‘zgarmagan, shuning uchun |G| nolga yaqin.';
+      } else if (Math.abs(gx) > Math.abs(gy) * 2.2) {
+        $('vSum').textContent = `Kuchli vertikal chegara (|G| = ${mag.toFixed(0)})`;
+        $('vHint').textContent = 'Gx qiymati ustun — yorug‘lik chapdan o‘ngga keskin sakragan.';
+      } else if (Math.abs(gy) > Math.abs(gx) * 2.2) {
+        $('vSum').textContent = `Kuchli gorizontal chegara (|G| = ${mag.toFixed(0)})`;
+        $('vHint').textContent = 'Gy qiymati ustun — yorug‘lik yuqoridan pastga keskin o‘zgargan.';
+      } else {
+        $('vSum').textContent = `Diagonal chegara (θ = ${deg.toFixed(0)}°)`;
+        $('vHint').textContent = 'Gx va Gy birgalikda qiyshiq chegara yo‘nalishini aniq ko‘rsatmoqda.';
+      }
+    }
+
+    /* 5. LIVE WEBCAM */
+    let camStream = null, camRAF = 0, frames = 0, lastFps = 0;
+    const camBuf = document.createElement('canvas'), camBctx = camBuf.getContext('2d', { willReadFrequently: true });
+
+    function stopCam() {
+      if (camRAF) cancelAnimationFrame(camRAF);
+      camRAF = 0;
+      if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+      $('cvCam').style.display = 'none'; $('fpsPill').style.display = 'none'; $('camPh').style.display = 'block';
+      $('btnCam').textContent = 'Kamerani yoqish';
+    }
+
+    async function startCam() {
+      const err = $('camErr'); err.style.display = 'none';
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        err.textContent = 'Kamera faqat Live Server (localhost) yoki HTTPS orqali ochilganda ishlaydi.';
+        err.style.display = 'block'; return;
+      }
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({ video: { width: 480, height: 320 } });
+        const vid = $('vid'); vid.srcObject = camStream; await vid.play();
+        $('camPh').style.display = 'none'; $('cvCam').style.display = 'block'; $('fpsPill').style.display = 'block';
+        $('btnCam').textContent = "Kamerani o'chirish";
+        lastFps = performance.now(); frames = 0;
+        loopCam();
+      } catch (e) {
+        err.textContent = 'Kameraga ruxsat berilmadi yoki kamera topilmadi (' + e.name + ').';
+        err.style.display = 'block';
+      }
+    }
+
+    function loopCam() {
+      if (!camStream) return;
+      const vid = $('vid'), w = 400, h = Math.round((vid.videoHeight / Math.max(1, vid.videoWidth)) * w) || 300;
+      if (camBuf.width !== w || camBuf.height !== h) { camBuf.width = w; camBuf.height = h; $('cvCam').width = w; $('cvCam').height = h; }
+      camBctx.drawImage(vid, 0, 0, w, h);
+      const mode = $('camMode').value, outCtx = $('cvCam').getContext('2d');
+
+      if (mode === 'orig') {
+        outCtx.drawImage(camBuf, 0, 0);
+      } else {
+        const raw = camBctx.getImageData(0,0,w,h), gray = new Float32Array(w*h);
+        for (let i=0; i<w*h; i++) { const p=i*4; gray[i] = 0.299*raw.data[p] + 0.587*raw.data[p+1] + 0.114*raw.data[p+2]; }
+        const sb = sobel(gray, w, h);
+        const bl = gBlur(gray, w, h, 1.2), cs = sobel(bl, w, h), nm = nmsStep(cs.mag, cs.ang, w, h);
+        const { fin } = hysteresis(nm, w, h, +$('rCLow').value, +$('rCHigh').value);
+        const out = new ImageData(w, h), d = out.data, mid = w >> 1;
+        for (let y=0; y<h; y++) for (let x=0; x<w; x++) {
+          const i = y*w + x, p = i*4;
+          let v = 0;
+          if (mode === 'sobel' || (mode === 'split' && x < mid)) v = Math.min(255, sb.mag[i] * 1.5);
+          else v = fin[i] === 2 ? 255 : 0;
+          d[p]=d[p+1]=d[p+2]=v; d[p+3]=255;
+        }
+        outCtx.putImageData(out, 0, 0);
+        if (mode === 'split') {
+          outCtx.fillStyle = '#fff'; outCtx.fillRect(mid-1, 0, 2, h);
+          outCtx.fillStyle = 'rgba(24,23,21,.75)'; outCtx.fillRect(8,8,62,20); outCtx.fillRect(w-70,8,62,20);
+          outCtx.fillStyle = '#fff'; outCtx.font = 'bold 11px sans-serif'; outCtx.fillText('SOBEL', 18, 22); outCtx.fillText('CANNY', w-60, 22);
+        }
+      }
+      frames++;
+      const now = performance.now();
+      if (now - lastFps >= 500) {
+        $('fpsPill').textContent = Math.round((frames * 1000) / (now - lastFps)) + ' FPS';
+        frames = 0; lastFps = now;
+      }
+      camRAF = requestAnimationFrame(loopCam);
+    }
+
+    /* 6. EVENT LISTENERS */
+    function switchTab(id) {
+      document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+      document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + id));
+      if (id !== 'webcam' && camStream) stopCam();
+    }
+    document.querySelectorAll('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+    $('goLab').onclick = () => switchTab('lab');
+    document.addEventListener('keydown', e => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+      const map = { '1':'lab', '2':'pipeline', '3':'matrix', '4':'webcam' };
+      if (map[e.key]) switchTab(map[e.key]);
+    });
+
+    document.querySelectorAll('.sbtn').forEach(b => b.onclick = () => {
+      document.querySelectorAll('.sbtn').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); S.custom = null; S.scene = b.dataset.scene;
+      drawScene(S.scene); process();
+    });
+
+    function handleFile(file) {
+      if (!file || !file.type.startsWith('image/')) return;
+      const r = new FileReader();
+      r.onload = ev => {
+        const im = new Image();
+        im.onload = () => {
+          document.querySelectorAll('.sbtn').forEach(x => x.classList.remove('active'));
+          S.custom = im; drawUpload(im); process();
+        };
+        im.src = ev.target.result;
+      };
+      r.readAsDataURL(file);
+    }
+    $('fileIn').onchange = e => handleFile(e.target.files[0]);
+    const dz = $('dropZone');
+    dz.ondragover = e => { e.preventDefault(); dz.classList.add('over'); };
+    dz.ondragleave = () => dz.classList.remove('over');
+    dz.ondrop = e => { e.preventDefault(); dz.classList.remove('over'); handleFile(e.dataTransfer.files[0]); };
+
+    $('rNoise').oninput = e => { S.noise = +e.target.value; $('vNoise').textContent = S.noise + '%'; process(); };
+    $('sMode').onchange = e => { S.sobMode = e.target.value; process(); };
+    $('rSobTh').oninput = e => { S.sobTh = +e.target.value; $('vSobTh').textContent = S.sobTh; process(); };
+    $('rSig').oninput = e => { S.sig = +e.target.value; $('vSig').textContent = S.sig.toFixed(1); process(); };
+    $('rLow').oninput = e => {
+      S.lo = +e.target.value;
+      if (S.lo >= S.hi) { S.hi = Math.min(220, S.lo + 5); $('rHigh').value = S.hi; $('vHigh').textContent = S.hi; }
+      $('vLow').textContent = S.lo; process();
+    };
+    $('rHigh').oninput = e => {
+      S.hi = +e.target.value;
+      if (S.hi <= S.lo) { S.lo = Math.max(5, S.hi - 5); $('rLow').value = S.lo; $('vLow').textContent = S.lo; }
+      $('vHigh').textContent = S.hi; process();
+    };
+
+    $('btnReset').onclick = () => {
+      S.noise = 0; S.sobMode = 'mag'; S.sobTh = 0; S.sig = 1.4; S.lo = 28; S.hi = 75;
+      $('rNoise').value = 0; $('vNoise').textContent = '0%';
+      $('sMode').value = 'mag'; $('rSobTh').value = 0; $('vSobTh').textContent = '0';
+      $('rSig').value = 1.4; $('vSig').textContent = '1.4';
+      $('rLow').value = 28; $('vLow').textContent = '28';
+      $('rHigh').value = 75; $('vHigh').textContent = '75';
+      process();
+    };
+
+    document.querySelectorAll('.segb').forEach(b => b.onclick = () => {
+      document.querySelectorAll('.segb').forEach(x => x.classList.remove('active'));
+      b.classList.add('active'); S.view = b.dataset.v;
+      $('stage').style.display = S.view === 'curtain' ? 'block' : 'none';
+      $('tGrid').style.display = S.view === 'triple' ? 'grid' : 'none';
+      $('cSelBox').style.display = S.view === 'curtain' ? 'flex' : 'none';
+    });
+    $('selL').onchange = e => { S.lView = e.target.value; renderAll(); };
+    $('selR').onchange = e => { S.rView = e.target.value; renderAll(); };
+
+    document.querySelectorAll('.mpre').forEach(b => b.onclick = () => {
+      mGrid = mPre[b.dataset.p].map(r => r.slice()); mR = 3; mC = 3; drawMatrix();
+    });
+
+    $('btnCam').onclick = () => camStream ? stopCam() : startCam();
+    $('btnCamHero').onclick = startCam;
+    $('rCLow').oninput = e => {
+      let lo = +e.target.value, hi = +$('rCHigh').value;
+      if (lo >= hi) { hi = Math.min(200, lo + 5); $('rCHigh').value = hi; $('vCHigh').textContent = hi; }
+      $('vCLow').textContent = lo;
+    };
+    $('rCHigh').oninput = e => {
+      let hi = +e.target.value, lo = +$('rCLow').value;
+      if (hi <= lo) { lo = Math.max(5, hi - 5); $('rCLow').value = lo; $('vCLow').textContent = lo; }
+      $('vCHigh').textContent = hi;
+    };
+
+    $('btnFS').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+
+    $('btnDL').onclick = () => {
+      const out = document.createElement('canvas');
+      out.width = S.w; out.height = S.h;
+      const ctx = out.getContext('2d');
+      ctx.drawImage($('cvR'), 0, 0);
+      const cut = Math.round((S.pct / 100) * S.w);
+      ctx.save(); ctx.beginPath(); ctx.rect(0, 0, cut, S.h); ctx.clip();
+      ctx.drawImage($('cvL'), 0, 0); ctx.restore();
+      ctx.fillStyle = '#fff'; ctx.fillRect(cut - 1, 0, 2, S.h);
+      const a = document.createElement('a');
+      a.download = `sobel_canny_${S.scene}.png`;
+      a.href = out.toDataURL('image/png'); a.click();
+    };
+
+    /* INIT */
+    drawScene(S.scene);
+    process();
+    drawMatrix();
+  })();
+  </script>
+</body>
+</html>
